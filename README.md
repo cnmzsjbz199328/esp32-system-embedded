@@ -6,47 +6,34 @@ Designed primarily for **Waveshare ESP32-S3-Touch-LCD-1.54** (240x240 touch disp
 
 ---
 
-## Key Features
+## Key Features & Modular Sub-Projects (`apps/`)
 
-1. **AI Voice Interaction (日用语音助手)**
-   - Voice & Touch wake-up.
-   - Real-time Audio Streaming (Opus/PCM over WebSocket).
-   - Weather inquiries, hot news summaries, and voice memo recording.
-   - Local NVS/LittleFS alarm & reminder scheduling with RTC time sync and TTS voice alarms.
+All sub-projects are **strictly isolated in independent subdirectories under `apps/`**, allowing you to add new applications effortlessly:
 
-2. **Interactive Science Lab & Voice Explainer (科学模拟与语音讲解)**
-   - **Solar System Orbit Atlas**: 2D line-art planetary solver (ported from `solar-system-embedded`).
-   - **Fourier Series Curve Drawing**: Epicycle decomposition animation.
-   - **Double Pendulum Chaos**: 60 FPS Runge-Kutta 4th order physical solver.
-   - **Lorenz Attractor & Harmonic Oscillators**: 3D projection on 240x240 screen.
-   - **Audio-Visual Sync**: Voice narration playback aligned with simulation state changes.
-
-3. **High-Performance Architecture (高能高效架构)**
-   - Strict layer separation: `core/`, `render/`, `audio/`, `platform/`.
-   - Host `native` simulator target for rapid desktop preview and unit testing without hardware flashing.
-
----
-
-## Hardware Targets
-
-| Env | Board | Display | Audio | Input | Memory |
-| --- | --- | --- | --- | --- | --- |
-| `native` | Host PC | PPM output / Native Window | Mock Audio | Mouse/Keyboard | Host System |
-| `waveshare` | Waveshare ESP32-S3-Touch-LCD-1.54 | 1.54" 240×240 ST7789 | ES8311 Codec + ES7210 AEC Dual Mic | CST816 Touch + 2 Buttons | 16MB Flash, 8MB PSRAM |
-| `cardputer` | M5Stack Cardputer | 1.14" 240×135 ST7789 | Built-in Mic & Speaker | 56-Key Physical Keyboard | 8MB Flash |
+1. **`apps/dashboard/` (主控制台卡片)**
+   - Status, clock, weather summary widget.
+2. **`apps/voice_assistant/` (AI 语音助手)**
+   - Real-time Audio Streaming (Opus/PCM over WebSocket) + Function Calling.
+3. **`apps/reminder/` (备忘录与定时提醒)**
+   - LittleFS/NVS persistence, RTC clock sync, and TTS voice alarms.
+4. **`apps/science/` (科学实验室与语音讲解)**
+   - `apps/science/solar_system/`: 2D line-art planetary solver (ported from `solar-system-embedded`).
+   - `apps/science/fourier/`: Epicycle decomposition animation.
+   - `apps/science/chaos_pendulum/`: 60 FPS Double pendulum solver.
 
 ---
 
 ## Directory Layout
 
 ```
-core/        Pure C++17 physics/math solvers (Kepler, Fourier, Chaos, Timers). No hardware headers.
+apps/        Modular sub-projects (Each application lives in its OWN directory).
+core/        Shared C++17 solvers & system utilities (Kepler, Fourier, Chaos, Timers).
 data/        Static resources (CJK font subsets, planet datasets, default icons).
 render/      Resolution-independent LovyanGFX renderer & Intent input abstraction.
-audio/       Audio I2S pipeline (ES8311 Codec, ES7210 AEC Mic, Opus/PCM streaming, TTS buffer).
+audio/       Audio I2S pipeline (ES8311 Codec, ES7210 AEC Mic, Opus/PCM streaming).
 platform/    Hardware display, touch, audio driver initialization & input mapping.
 docs/        System design, architecture, hardware specs, audio-AI pipeline, and plan.
-src/         Main application wiring and state machine.
+src/         Main application wiring and App Router switcher.
 test/        Host unit tests running under native environment.
 ```
 
@@ -69,8 +56,8 @@ pio run -e waveshare -t upload
 
 ## Documentation
 
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): System architecture, layer separation & `apps/` sub-project directory rules.
 - [docs/PLAN.md](docs/PLAN.md): Detailed development roadmap & phase deliverables.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): System architecture and layer separation design.
 - [docs/HARDWARE.md](docs/HARDWARE.md): Target hardware specifications and pin mapping notes.
 - [docs/AUDIO-AI-PIPELINE.md](docs/AUDIO-AI-PIPELINE.md): Voice AI, WebSocket streaming, and sync explainer design.
 

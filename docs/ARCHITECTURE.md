@@ -1,65 +1,100 @@
 # System Architecture: `esp32-system-embedded`
 
-Four core layers, strict single-direction dependency flow.
+Four core system layers with strict single-direction dependency flow, and a **Modular Sub-App Architecture (`apps/`)** where **every sub-project is isolated in its own independent directory**.
 
 ```
                   ┌──────────┐
-                  │ main.cpp │  (Wiring & Mode State Machine)
+                  │ main.cpp │  (System Router & App Switcher)
                   └────┬─────┘
-       ┌───────────────┼───────────────┬───────────────┐
-       ▼               ▼               ▼               ▼
- ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
- │  render  │    │  audio   │    │   core   │    │ platform │
- └─────┬────┘    └─────┬────┘    └──────────┘    └─────┬────┘
-       │               │              ▲                │
-       └───────────────┴──────────────┴────────────────┘
-             render/ and audio/ may consume core/;
-             render/ never talks to platform/ or audio/ directly.
+                       │
+             ┌─────────┴─────────┐
+             ▼                   ▼
+    ┌─────────────────┐    ┌──────────┐
+    │  apps/<target>/ │    │ platform │
+    └────────┬────────┘    └────┬─────┘
+             │                  │
+    ┌────────┴────────┐         │
+    ▼                 ▼         │
+┌────────┐       ┌────────┐     │
+│ render │       │ audio  │     │
+└───┬────┘       └───┬────┘     │
+    │                │          │
+    └────────┬───────┴──────────┘
+             ▼
+        ┌────────┐
+        │  core  │
+        └────────┘
 ```
 
 ---
 
-## Layer Responsibilities
+## 1. Modular Sub-Project Directory Pattern (`apps/`)
 
-### 1. `core/` (Pure C++17 Logic & Physics Engine)
-- **Zero Hardware Headers**: Compiles on host with `g++ -std=c++17`.
-- **Physics Solvers**:
-  - `kepler.h`: Newton-Raphson Kepler orbital solver ($E_0 = M + e \sin M$).
-  - `fourier.h`: Discrete Fourier Transform (DFT) & Epicycle calculation.
-  - `chaos.h`: Double Pendulum RK4 (Runge-Kutta 4th Order) differential equation solver.
-- **State & Reminders**:
-  - `reminder.h`: Data structures and timestamp matchers for alarm triggers.
-  - `clock.h`: Virtual simulation clock & SNTP epoch offset sync.
+To support adding new sub-projects in the future without cluttering or breaking existing features, **each sub-app MUST reside in its own isolated subdirectory under `apps/`**.
 
-### 2. `render/` (Resolution-Independent UI & Layout)
-- **Viewport System**:
-  - All UI elements scaled dynamically using `u = min(w, h) / GRID_DIVISIONS`.
-- **Abstract Intent Inputs**:
-  - `Intent` enum (`Pan`, `Zoom`, `Select`, `VoiceWake`, `TabSwitch`, `PauseToggle`).
-  - Separates physical touch/keyboard inputs from UI behavior.
-- **UI Components**:
-  - `Dashboard`: Clock, weather widget, news summary, next alarm countdown.
-  - `ScienceCanvas`: 60 FPS line-art & vector physics renderer.
+### Directory Structure:
+```
+apps/
+├── dashboard/              # 1. 主控制台卡片 (时间、天气、概览)
+│   ├── app_dashboard.h
+│   └── app_dashboard.cpp
+├── voice_assistant/        # 2. AI 语音助手与网络对话模块
+│   ├── app_assistant.h
+│   └── app_assistant.cpp
+├── reminder/               # 3. 备忘录与到期闹钟管理
+│   ├── app_reminder.h
+│   └── app_reminder.cpp
+└── science/                # 4. 科学实验室 (各个独立模拟项目)
+    ├── solar_system/       # 太阳系天体运行 (继承自原 solar-system-embedded)
+    │   ├── solar_solver.h
+    │   └── solar_render.h
+    ├── fourier/            # 傅里叶级数分解画图
+    │   ├── fourier_solver.h
+    │   └── fourier_render.h
+    └── chaos_pendulum/     # 双摆混沌系统 60 FPS 解算
+        ├── pendulum_solver.h
+        └── pendulum_render.h
+```
 
-### 3. `audio/` (Audio Hardware & Voice Pipeline)
-- **Codec & Mic Drivers**:
-  - `es8311.h`: DAC & I2S output controller.
-  - `es7210.h`: AEC Dual Microphone array driver.
-- **Streaming & Voice AI**:
-  - Opus/PCM WebSocket stream client.
-  - Ring buffer for real-time TTS playback without buffer underrun.
+### Sub-Project Isolation Rules:
+1. **Self-Contained Logic**: A sub-project under `apps/<sub_app>/` contains its own logic state, solver, and custom UI views.
+2. **Standard Lifecycle Interface**: Every sub-project implements a unified lifecycle struct/interface:
+   ```cpp
+   class IApp {
+   public:
+       virtual void onEnter() = 0;
+       virtual void onUpdate(float deltaTime) = 0;
+       virtual void onRender(IGraphics& gfx, const Viewport& vp) = 0;
+       virtual void onIntent(const InputEvent& event) = 0;
+       virtual void onExit() = 0;
+   };
+   ```
+3. **Pluggable Registration**: Adding a new sub-project is as simple as creating a new folder in `apps/<new_app>/` and registering it in `main.cpp` or the App Router.
 
-### 4. `platform/` (Hardware Target Support)
-- `platform/native/`: Host desktop simulator (PPM rendering / native window).
-- `platform/waveshare/`: Waveshare 1.54" ST7789 display + CST816 touch + ES8311/ES7210 pins.
+---
+
+## 2. Layer Responsibilities
+
+### `core/` (Common Math & System Utils)
+- Shared pure C++17 math, constants, timer queues, and HTTP/JSON data parsers. No hardware headers.
+
+### `render/` (Common Graphics Engine)
+- Viewport scaling `u = min(w, h) / GRID_DIVISIONS`, font manager, abstract `Intent` input events.
+
+### `audio/` (Audio Pipeline)
+- ES8311 Codec & ES7210 AEC mic drivers, I2S ring buffers, Opus/PCM streaming client.
+
+### `platform/` (Hardware Adaptation)
+- `platform/native/`: Host desktop simulator (PPM/Window).
+- `platform/waveshare/`: Waveshare 1.54" ST7789 display + CST816 touch drivers.
 - `platform/cardputer/`: M5Cardputer display & 56-key matrix driver.
 
 ---
 
-## Memory & Performance Allocation
+## 3. Memory & Performance Allocation
 
 | Memory Region | Allocation / Use Case |
 | --- | --- |
-| **Internal SRAM (512KB)** | 240x240 RGB565 Framebuffer (112.5 KB single / 225 KB double buffered), Stack, Execution Code. |
-| **External PSRAM (8MB)** | WebSocket Audio Streaming Ring Buffers, CJK Vector Font Subset, Audio-Visual Sync Event Queue. |
-| **External Flash (16MB)** | Program Binary (~4MB), LittleFS File System (~10MB for offline reminders, icons, wav ringtones). |
+| **Internal SRAM (512KB)** | 240x240 RGB565 Framebuffer (112.5 KB / 225 KB), Stack, Frame Loop. |
+| **External PSRAM (8MB)** | Audio Streaming Ring Buffers, CJK Font Cache, Active Sub-App State Memory. |
+| **External Flash (16MB)** | Program Binary (~4MB), LittleFS (~10MB for sub-app data, reminders, WAV files). |
