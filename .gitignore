@@ -1,0 +1,9 @@
+.pio
+.vscode
+.idea
+*.ppm
+*.wav
+*.pcm
+build/
+.bin
+.elf
