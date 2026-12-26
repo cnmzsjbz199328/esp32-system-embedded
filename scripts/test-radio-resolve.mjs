@@ -417,10 +417,22 @@ console.log("\nResolve route compatibility");
   check("transport=http still returns an absolute plain-http proxy URL",
         http.url === "http://worker.test/api/radio/stream?id=mpr_news", http.url);
 
-  stubFetch({ "ice1.somafm.com": live("http://ice1.somafm.com/groovesalad-128-mp3") });
-  const direct = await (await call("/api/radio/resolve?id=soma_groove_salad&transport=http")).json();
+  stubFetch({ "stream0.wfmu.org": live("http://stream0.wfmu.org/freeform-128k") });
+  const direct = await (await call("/api/radio/resolve?id=wfmu_freeform&transport=http")).json();
   check("transport=http leaves a direct http station direct",
-        direct.proxied === false && direct.url === "http://ice1.somafm.com/groovesalad-128-mp3", direct.url);
+        direct.proxied === false && direct.url === "http://stream0.wfmu.org/freeform-128k", direct.url);
+
+  // A retired station leaves the catalog but must keep resolving for any
+  // device that already has its id.
+  const retired = RADIO_STATIONS.filter(s => s.catalog === false);
+  const listed = RADIO_CATEGORIES.flatMap(cat => buildRadioCatalog(RADIO_STATIONS, cat).items.map(i => i.id));
+  check("retired stations are not in the catalog", retired.every(s => !listed.includes(s.id)),
+        retired.map(s => s.id).join(","));
+  for (const s of retired) {
+    stubFetch({ "": url => ({ ok: true, status: 200, url, body: { cancel: async () => {} } }) });
+    const r = await (await call(`/api/radio/resolve?id=${s.id}`)).json();
+    check(`retired id ${s.id} still resolves`, r.success === true && r.id === s.id, JSON.stringify(r));
+  }
 
   for (const id of Object.keys(FIRMWARE_PRESETS)) {
     stubFetch({

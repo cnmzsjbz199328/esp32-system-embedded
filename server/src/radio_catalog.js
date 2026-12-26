@@ -54,16 +54,22 @@ export const RADIO_STATIONS = [
     url: "https://stream.wbez.org/wbez128.mp3" },
   { id: "franceinfo",         name: "franceinfo (French)",  cat: "news",    kind: "stream", codec: "MP3", kbps: 128,
     url: "http://icecast.radiofrance.fr/franceinfo-midfi.mp3" },
-  { id: "soma_groove_salad",  name: "SomaFM Groove Salad",  cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
-    url: "http://ice1.somafm.com/groovesalad-128-mp3" },
-  { id: "soma_defcon",        name: "SomaFM DEF CON Radio", cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
-    url: "http://ice1.somafm.com/defcon-128-mp3" },
   { id: "fip_jazz",           name: "FIP Jazz",             cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
     url: "http://icecast.radiofrance.fr/fipjazz-midfi.mp3" },
   { id: "france_musique",     name: "France Musique",       cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
     url: "http://icecast.radiofrance.fr/francemusique-midfi.mp3" },
   { id: "venice_classic",     name: "Venice Classic Radio", cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
-    url: "https://uk2.streamingpulse.com/ssl/vcr1" }
+    url: "https://uk2.streamingpulse.com/ssl/vcr1" },
+  { id: "wfmu_freeform",      name: "WFMU Freeform Radio",  cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
+    url: "http://stream0.wfmu.org/freeform-128k" },
+
+  // Retired 2026-12-26, the day they were added. They play, but SomaFM answered
+  // the deployed Worker's resolve probe with 403 in 5 of 22 tries (once it timed
+  // out instead); other stations were 12/12. Kept resolvable, per the rule above.
+  { id: "soma_groove_salad",  name: "SomaFM Groove Salad",  cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
+    url: "http://ice1.somafm.com/groovesalad-128-mp3", catalog: false },
+  { id: "soma_defcon",        name: "SomaFM DEF CON Radio", cat: "music",   kind: "stream", codec: "MP3", kbps: 128,
+    url: "http://ice1.somafm.com/defcon-128-mp3", catalog: false }
 ];
 
 // id -> station, for resolve/stream. First row wins on a duplicate id; the

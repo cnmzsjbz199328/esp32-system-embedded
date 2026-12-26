@@ -87,11 +87,15 @@ checked.
 ## Station verification — 2026-12-26
 
 Server side only: resolved through a local `wrangler dev`, opened the way the
-firmware does, and decoded with ffmpeg for 60 s, then again for 30 s. "Proxy"
+firmware does, and decoded with ffmpeg for 60 s, then again for 30 s. After the
+deploy, every station was decoded again through the production Worker for 20 s.
+**Local checks run from your own IP, while the deployed probe runs from
+Cloudflare's.** So after adding a station, also run
+`scripts/test-radio-live.mjs --api <production URL>` a few times. "Proxy"
 means the audio went through `/api/radio/stream`. **None of the new stations has
 been played on the board yet.**
 
-### Listed (14)
+### Listed (13)
 
 | id | Cat | Path | Decoded | Notes |
 |---|---|---|---|---|
@@ -104,15 +108,20 @@ been played on the board yet.**
 | nhk_world_news | podcast | proxy | MP3 44.1 kHz 64 | ROM preset |
 | radio_paradise | music | direct | MP3 44.1 kHz 128 | ROM preset, proven on the board |
 | fip_france | music | direct | MP3 48 kHz 128 | ROM preset, proven on the board |
-| soma_groove_salad | music | direct | MP3 44.1 kHz 128 | |
-| soma_defcon | music | direct | MP3 44.1 kHz 128 | |
 | fip_jazz | music | direct | MP3 48 kHz 128 | |
 | france_musique | music | direct | MP3 48 kHz 128 | |
 | venice_classic | music | proxy (https) | MP3 44.1 kHz 128 | icy-name "VCR Auditorium \| Venice Classic Radio Italia" |
+| wfmu_freeform | music | direct | MP3 44.1 kHz 128 | icy-name "WFMU Freeform Radio" |
 
 The newest BBC Global News episode starts with a 70,719-byte ID3 tag that
 carries cover art. The NPR and NHK episodes have 34 and 44 bytes. This may
 explain the on-device failure, but no one has checked it on the board yet.
+
+### Retired (resolvable, not in the catalog)
+
+| id | Why |
+|---|---|
+| soma_groove_salad, soma_defcon | They play, and passed every local check. But once deployed, SomaFM answered the Worker's resolve probe with 403 in 5 of 22 tries, and once it timed out; other stations were 12/12. The probe runs from Cloudflare's shared egress IPs, so local tests cannot show this. SomaFM also rate-limited the test machine after repeated connections. |
 
 ### Tested, not listed
 
@@ -129,7 +138,7 @@ explain the on-device failure, but no one has checked it on the board yet.
 | NPR program stream, WNYC | MP3 at 32 kHz 96 kbps: not a rate proven on the board |
 | RNZ National, WBUR, KQED | MP3 at 22–24 kHz, 32–64 kbps; WBUR also redirects |
 | KUOW | Redirects to a numbered streamtheworld node; 96 kbps |
-| SomaFM Secret Agent, WFMU Freeform | Passed; left out to keep the list at 14 |
+| SomaFM Secret Agent | Passed locally; left out for the same reason as the other SomaFM channels |
 
 ## Deploying and rolling back
 
