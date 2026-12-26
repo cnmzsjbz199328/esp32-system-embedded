@@ -1,5 +1,7 @@
 // Cloudflare Workers AI All-In-One Backend with Server-Side Edge-TTS & General LLM
 
+import { RADIO_STATIONS, RADIO_CATALOG, CATALOG_MAX_AGE_S, radioCatalogFor, etagMatches } from "./radio_catalog.js";
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -215,6 +217,37 @@ export default {
           { status: err.status || 502, headers: corsHeaders }
         );
       }
+    }
+
+    // Curated station list for one UI category, built from the same table that
+    // resolve uses. Names and ids only: a device still asks /api/radio/resolve
+    // for the stream, so nothing here goes stale when a CDN URL changes.
+    // Contract: RADIO_EXPANSION_PLAN.md section 4.1 (esp32-lcd154 repo).
+    if (url.pathname === "/api/radio/catalog") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(
+          JSON.stringify({ success: false, error: "Method not allowed" }),
+          { status: 405, headers: { ...corsHeaders, Allow: "GET, HEAD, OPTIONS" } }
+        );
+      }
+      const catalog = radioCatalogFor(url.searchParams.get("cat"));
+      if (!catalog) {
+        return new Response(
+          JSON.stringify({ success: false, error: "cat must be one of: news, podcast, music" }),
+          { status: 400, headers: corsHeaders }
+        );
+      }
+      const headers = {
+        ...corsHeaders,
+        "Cache-Control": `public, max-age=${CATALOG_MAX_AGE_S}`,
+        ETag: catalog.etag,
+        "Access-Control-Expose-Headers": "ETag"
+      };
+      if (etagMatches(request.headers.get("If-None-Match"), catalog.etag)) {
+        delete headers["Content-Type"];
+        return new Response(null, { status: 304, headers });
+      }
+      return new Response(request.method === "HEAD" ? null : catalog.body, { headers });
     }
 
     // Resolves a radio preset to a final, directly-playable plain-HTTP MP3 URL.
@@ -441,10 +474,11 @@ async function searchMusic(query, env) {
 }
 
 // --- Radio preset resolution ---
-// Mirrors RADIO_PRESETS in core/radio_preset.h; the `id` values must match, since
-// that is all the device sends. `kind` is the part the firmware cannot deal with:
-// "stream" is already playable audio, "rss" is a podcast feed whose newest
-// <enclosure> has to be looked up before anything can be decoded.
+// Stations live in radio_catalog.js, which /api/radio/catalog is built from too.
+// The original six ids mirror RADIO_PRESETS in core/radio_preset.h and must not
+// change: that id is all an older device sends. `kind` is the part the firmware
+// cannot deal with: "stream" is already playable audio, "rss" is a podcast feed
+// whose newest <enclosure> has to be looked up before anything can be decoded.
 
 const RADIO_USER_AGENT = "esp32-cyber-desk/1.0 (+radio)";
 
@@ -458,14 +492,13 @@ const RSS_MAX_BYTES = 512 * 1024;
 // the device's URL buffer can be a fixed, small size.
 const MAX_DIRECT_URL_LEN = 512;
 
-const RADIO_CATALOG = {
-  bbc_world_live:     { name: "BBC World Service", kind: "stream", url: "http://stream.live.vc.bbcmedia.co.uk/bbc_world_service" },
-  bbc_global_podcast: { name: "BBC Global News",   kind: "rss",    url: "https://podcasts.files.bbci.co.uk/p02nq0gn.rss" },
-  npr_news_now:       { name: "NPR News Now",      kind: "rss",    url: "https://feeds.npr.org/500005/podcast.xml" },
-  nhk_world_news:     { name: "NHK World English", kind: "rss",    url: "https://www.nhk.or.jp/rj/podcast/rss/english.xml" },
-  radio_paradise:     { name: "Radio Paradise",    kind: "stream", url: "http://stream.radioparadise.com/mp3-128" },
-  fip_france:         { name: "FIP Radio France",  kind: "stream", url: "http://icecast.radiofrance.fr/fip-midfi.mp3" }
-};
+// Bounds on the redirect walk in followRedirects(). Each hop is a fresh
+// connection to a live stream, so neither may be open-ended.
+const RADIO_MAX_REDIRECTS = 5;
+const RADIO_PROBE_TIMEOUT_MS = 8000;
+
+// Ports a stream may be served on. Icecast/Shoutcast commonly use 8000/8080.
+const RADIO_ALLOWED_PORTS = new Set(["", "80", "443", "8000", "8080", "8443"]);
 
 function radioError(message, status) {
   return Object.assign(new Error(message), { status });
@@ -475,7 +508,7 @@ function radioError(message, status) {
 // redirects. Returns the origin URL — not what the device should connect to; see
 // resolveRadioPreset for that.
 async function resolveRadioOrigin(id) {
-  const entry = RADIO_CATALOG[id];
+  const entry = Object.hasOwn(RADIO_CATALOG, id) ? RADIO_CATALOG[id] : null;
   if (!entry) throw radioError(`Unknown radio preset: ${id || "(missing id)"}`, 404);
 
   let target = entry.url;
@@ -541,15 +574,54 @@ function decodeXmlEntities(s) {
   return s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
 }
 
-// Follows redirects to learn the final URL and, more importantly, its scheme.
-// The body is cancelled immediately: for a live stream this would otherwise run forever.
-async function followRedirects(url) {
-  const res = await fetch(url, { redirect: "follow", headers: { "User-Agent": RADIO_USER_AGENT } });
-  if (!res.ok) throw radioError(`Origin fetch failed (${res.status})`, 502);
+// Rejects an upstream URL the Worker should not connect to on a station's
+// behalf: anything but http(s), embedded credentials, unusual ports, and names
+// or IP literals that point at loopback/private space. This is a check on the
+// URL text only; it cannot see where a public hostname resolves. What keeps
+// this from being an open proxy is that every starting URL comes from the
+// station table, never from the request.
+function assertSafeRadioUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { throw radioError("Upstream URL is not valid", 502); }
+  const host = u.hostname.toLowerCase();
+  const isIpLiteral = /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith("[");
+  if ((u.protocol !== "http:" && u.protocol !== "https:") ||
+      u.username || u.password ||
+      !RADIO_ALLOWED_PORTS.has(u.port) ||
+      isIpLiteral || host === "localhost" ||
+      /\.(localhost|local|internal|home\.arpa)$/.test(host)) {
+    throw radioError(`Upstream URL refused: ${u.protocol}//${host}${u.port ? ":" + u.port : ""}`, 502);
+  }
+  return u.href;
+}
+
+async function cancelBody(res) {
   if (res.body) {
     try { await res.body.cancel(); } catch { /* already closed */ }
   }
-  return res.url || url;
+}
+
+// Follows redirects to learn the final URL and, more importantly, its scheme.
+// Hops are walked by hand so each target is checked before it is contacted,
+// with a cap on both hop count and the wait for headers. Bodies are cancelled
+// immediately: for a live stream they would otherwise run forever.
+async function followRedirects(url) {
+  let current = assertSafeRadioUrl(url);
+  for (let hop = 0; ; hop++) {
+    const res = await fetch(current, {
+      redirect: "manual",
+      headers: { "User-Agent": RADIO_USER_AGENT },
+      signal: AbortSignal.timeout(RADIO_PROBE_TIMEOUT_MS)
+    });
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get("Location") : null;
+    await cancelBody(res);
+    if (!location) {
+      if (!res.ok) throw radioError(`Origin fetch failed (${res.status})`, 502);
+      return assertSafeRadioUrl(res.url || current);
+    }
+    if (hop >= RADIO_MAX_REDIRECTS) throw radioError("Origin redirected too many times", 502);
+    current = assertSafeRadioUrl(new URL(location, current).href);
+  }
 }
 
 // --- Topic Table: one keyword set, read two ways ---
@@ -1274,11 +1346,11 @@ function pcmToWav(pcmBytes, sampleRate = 16000, numChannels = 1, bitsPerSample =
 // `wrangler dev` from booting at all. Functions are fine, so the data fixtures are
 // handed out through an accessor rather than exported directly.
 export function testFixtures() {
-  return { TOPICS, CAPABILITY_OVERVIEW, TTS_MAX_CHARS, RADIO_CATALOG };
+  return { TOPICS, CAPABILITY_OVERVIEW, TTS_MAX_CHARS, RADIO_CATALOG, RADIO_STATIONS };
 }
 
 export {
   processIntentAndLLM, buildAudioUrl,
   getWeather, describeWeather, extractCity, mapWeatherCode,
-  resolveRadioPreset, resolveRadioOrigin, fetchLatestEpisode
+  resolveRadioPreset, resolveRadioOrigin, fetchLatestEpisode, followRedirects
 };
