@@ -18,6 +18,17 @@ Waveshare SKU: 33869
 
 ---
 
+## Audio & I2S Verification (D-2)
+
+- **I2S Bus Architecture**: ES8311 (DAC/Play) & ES7210 (ADC/Mic) share MCLK (GPIO8), BCLK (GPIO9), LRCK (GPIO10).
+- **Driver Mode**: `I2S_NUM_0` in Full-Duplex (`I2S_MODE_MASTER | I2S_MODE_TX | I2S_MODE_RX`) standard I2S (STD) mode at 16kHz.
+- **Verification Results**:
+  1. `bsp_mic_init()` following `bsp_audio_init()` successfully initializes ES7210 over I2C (0x40) without knocking out I2S_NUM_0 TX playback (`bsp_audio_tone`/`beep` verified on bring-up test firmware).
+  2. MIC1 + MIC2 Stereo 16-bit audio capture confirmed on `BSP_I2S_DIN` (GPIO11).
+  3. `bsp_pins.h` updated with `[REF]` status until re-verified on master firmware target.
+
+---
+
 ## Secondary Target: M5Stack Cardputer
 
 | Component | Specification | Notes / Usage |

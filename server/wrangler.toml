@@ -1,0 +1,15 @@
+name = "esp32-cyber-backend"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# Enable Cloudflare Workers AI Binding
+[ai]
+binding = "AI"
+
+# Environment variables for default configuration
+[vars]
+DEFAULT_CITY = "Adelaide"
+DEFAULT_TTS_VOICE = "zh-CN-XiaoxiaoNeural"
+# CORS: Set to your deployed simulator origin in production.
+# Use "*" only for local development.
+ALLOWED_ORIGIN = "*"

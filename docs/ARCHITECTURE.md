@@ -35,25 +35,22 @@ To support adding new sub-projects in the future without cluttering or breaking 
 ### Directory Structure:
 ```
 apps/
-├── dashboard/              # 1. 主控制台卡片 (时间、天气、概览)
+├── app_router.h                # Central router — polymorphic IApp* dispatch
+├── iapp.h                      # IApp interface (onEnter/onUpdate/onRender/onIntent/onExit)
+├── dashboard/                  # 1. 主控制台卡片 (时间、天气、概览)
 │   ├── app_dashboard.h
 │   └── app_dashboard.cpp
-├── voice_assistant/        # 2. AI 语音助手与网络对话模块
-│   ├── app_assistant.h
-│   └── app_assistant.cpp
-├── reminder/               # 3. 备忘录与到期闹钟管理
+├── voice_assistant/            # 2. AI 语音助手与网络对话模块
+│   ├── app_voice_assistant.h
+│   └── app_voice_assistant.cpp
+├── reminder/                   # 3. 备忘录与到期闹钟管理
 │   ├── app_reminder.h
 │   └── app_reminder.cpp
-└── science/                # 4. 科学实验室 (各个独立模拟项目)
-    ├── solar_system/       # 太阳系天体运行 (继承自原 solar-system-embedded)
-    │   ├── solar_solver.h
-    │   └── solar_render.h
-    ├── fourier/            # 傅里叶级数分解画图
-    │   ├── fourier_solver.h
-    │   └── fourier_render.h
-    └── chaos_pendulum/     # 双摆混沌系统 60 FPS 解算
-        ├── pendulum_solver.h
-        └── pendulum_render.h
+└── science/                    # 4. 科学实验室 (三种模式在同一 app 中切换)
+    ├── app_science.h           #    ScienceMode: SOLAR_SYSTEM | FOURIER_EPICYCLE | DOUBLE_PENDULUM
+    ├── app_science.cpp
+    └── solar_system/
+        └── app_solar.h         # (Reserved for future solar-specific expansion)
 ```
 
 ### Sub-Project Isolation Rules:

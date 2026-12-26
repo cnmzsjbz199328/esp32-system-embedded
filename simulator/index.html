@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waveshare ESP32-S3 全前端与真实语音 AI 模拟器</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="simulator-container">
+        <!-- Control Panel Header -->
+        <header class="sim-header">
+            <div class="brand">
+                <span class="badge">ESP32-S3</span>
+                <h1>Cyber Desk Companion Live Voice Simulator</h1>
+            </div>
+            <div class="hardware-info">
+                <span>Display: 1.54" 240x240 Touch LCD</span>
+                <span>AI: Cloudflare Workers AI + Real Web Audio/Speech</span>
+            </div>
+        </header>
+
+        <!-- Main Work Area: Hardware Chassis & Screen -->
+        <main class="sim-main">
+            <!-- Simulated Waveshare ESP32 Device Chassis -->
+            <div class="waveshare-device" id="deviceChassis">
+                <div class="device-bezel">
+                    <div class="screen-frame">
+                        <canvas id="lcdCanvas" width="240" height="240"></canvas>
+                        <div class="glass-glare"></div>
+                    </div>
+                </div>
+
+                <!-- Hardware Buttons -->
+                <button class="hw-btn btn-boot" id="btnBoot" title="BOOT / Home Button">BOOT</button>
+                <button class="hw-btn btn-pwr" id="btnPwr" title="RST / Switch App">RST</button>
+                <div class="speaker-grille">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+
+            <!-- Sub-App Selector & Voice Controls Panel -->
+            <div class="control-panel">
+                <h2>🎙️ 真实语音交互面板 (Real Voice Audio Controls)</h2>
+                
+                <div class="control-group">
+                    <label>主应用路由 (Select Sub-App):</label>
+                    <div class="app-router-buttons">
+                        <button class="router-btn active" data-app="dashboard">🖥️ 桌面控制台</button>
+                        <button class="router-btn" data-app="science">🌌 科学实验室</button>
+                        <button class="router-btn" data-app="reminder">📅 备忘提醒</button>
+                        <button class="router-btn" data-app="voice">🎙️ AI 语音助手</button>
+                        <button class="router-btn" data-app="radio">📻 网络电台</button>
+                        <button class="router-btn" data-app="music">🎵 音乐播放器</button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>🎤 真实麦克风与声音 (Mic & Speaker TTS):</label>
+                    <div class="voice-controls">
+                        <button id="micRecordBtn" class="mic-btn" style="background: linear-gradient(135deg, #ff0055, #ff5500); color: white; font-weight: bold;">
+                            🎤 按住说话 (Speak into Mic)
+                        </button>
+                        <button id="ttsToggleBtn" class="tts-btn active">
+                            🔊 真实语音朗读: 已开启
+                        </button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>手势模拟 (Touch Gestures):</label>
+                    <div class="gesture-buttons">
+                        <button id="swipeLeftBtn">👈 左滑 (Swipe Left)</button>
+                        <button id="swipeRightBtn">右滑 (Swipe Right) 👉</button>
+                        <button id="swipeUpBtn">👆 上滑 (Swipe Up)</button>
+                        <button id="tapScreenBtn">👆 触控点击 (Tap Action)</button>
+                    </div>
+                </div>
+
+                <div class="status-box">
+                    <div class="status-item"><span>云端 AI 状态:</span> <strong id="cloudStatusText" style="color: #00ffcc;">Cloudflare Workers AI 已连接</strong></div>
+                    <div class="status-item"><span>语音引擎:</span> <strong>Web Speech Recognition + Web Speech Synthesis</strong></div>
+                    <div class="status-item"><span>操作说明:</span> <small>点击【按住说话】用电脑麦克风向小智提问，小智会通过电脑喇叭语音朗读回答！</small></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="simulator.js"></script>
+</body>
+</html>

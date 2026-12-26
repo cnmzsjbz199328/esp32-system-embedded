@@ -5,5 +5,15 @@
 *.wav
 *.pcm
 build/
-.bin
-.elf
+*.bin
+*.elf
+node_modules/
+.wrangler/
+__pycache__/
+
+# WiFi credentials and any other machine-local build flags. Referenced from
+# platformio.ini via extra_configs; absent on a fresh clone by design.
+platformio_local*.ini
+
+# Test scripts and temporary test files
+bhariya_music_test/
